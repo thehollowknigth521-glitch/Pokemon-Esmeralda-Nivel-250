@@ -53,3 +53,29 @@ Las fórmulas de niveles 1–100 deben conservarse sin cambios. Para 101–250, 
 ## Estado
 
 Rama de desarrollo creada: `dev/nivel-250`. La decisión sobre guardados está documentada. **Todavía no hay implementación ni parche compilado.** Esta auditoría identifica una ruta viable para empezar el desarrollo, pero el cambio de experiencia, los límites separados y los combates todavía necesitan implementación y pruebas.
+
+## Segunda pasada: flujo real de nivel y experiencia (commit upstream auditado)
+
+Se inspeccionaron directamente `src/pokemon.c`, `include/pokemon.h`, `include/constants/pokemon.h` y `src/data/pokemon/experience_tables.h` en el commit upstream `74c8121ffd01a27b349975693e18537dade38b34`.
+
+Hallazgos adicionales confirmados:
+
+1. `GetLevelFromMonExp` y `GetLevelFromBoxMonExp` recorren la tabla solo hasta `MAX_LEVEL`. Aunque se amplíe la tabla, ambas rutinas seguirán devolviendo como máximo 100 hasta cambiar ese límite por el nuevo tope de Pokémon del jugador.
+2. `TryIncrementMonLevel` recorta explícitamente la experiencia a `gExperienceTables[...][MAX_LEVEL]`. También compara el siguiente nivel con `GetCurrentLevelCap()`. Hay que cambiar el primer límite al nuevo máximo de jugador, conservando intacto el sistema de medallas/progresión que devuelve `GetCurrentLevelCap()`.
+3. `src/daycare.c` contiene un bucle limitado por `MAX_LEVEL`; debe revisarse para que la guardería pueda procesar hasta 250 niveles sin cambiar los niveles configurados de Pokémon salvajes o entrenadores.
+4. La declaración de `gExperienceTables` y su declaración externa en `include/pokemon.h` deben usar exactamente la misma dimensión basada en el nuevo máximo. El generador de tablas por sí solo no actualiza la declaración externa.
+5. `PokemonSubstruct3` guarda `metLevel` en 7 bits y existe una aserción `STATIC_ASSERT(MAX_LEVEL < (1 << 7), ...)`. No es equivalente al nivel actual, pero debe auditarse: un Pokémon originado o recibido mediante intercambio con nivel de encuentro superior a 127 no cabe en ese campo. No debe ampliarse a ciegas sin rediseñar el empaquetado de ese substruct.
+6. La estructura de Pokémon en el equipo tiene `u8 level`, así que el nivel actual 250 cabe sin aumentar el tamaño de `struct Pokemon`. Esto no prueba todavía que las estructuras de batalla, paquetes de comunicación, textos y gráficos acepten el valor.
+
+### Corrección importante sobre el empaquetado de experiencia
+
+Los campos de `PokemonSubstruct0` ocupan actualmente 32 bits en total: `experience:21`, `nickname11:8` y `unused_04:3`. Una redistribución a `experience:24` y `nickname11:8` elimina los 3 bits no usados y conserva el tamaño del substruct. El cambio altera la interpretación binaria de los datos guardados, coherente con la decisión de exigir una partida nueva.
+
+### Próximos puntos obligatorios antes de implementar
+
+- Inspeccionar los accesores `MON_DATA_EXP` y `MON_DATA_LEVEL` para confirmar que leen/escriben el ancho de dato correcto tras pasar a 24 bits.
+- Revisar la pantalla de resumen: el cálculo de experiencia restante usa `sum->level < MAX_LEVEL` y puede indexar `level + 1`; el nivel máximo debe ser el límite del jugador y el nivel 250 debe mostrar barra completa/cero restante.
+- Revisar el límite de movimientos aprendidos y evolución por nivel: los learnsets de la base pueden contener niveles superiores a 100, y los algoritmos que recorren niveles deben tolerar 250 sin desbordamientos.
+- Auditar el paquete de batalla e intercambio antes de afirmar compatibilidad entre dos copias del hack.
+- Mantener `MAX_LEVEL = 100` como límite de datos de contenido original y crear un nombre separado para el límite del jugador. Los datos de entrenadores y encuentros salvajes no deben regenerarse ni modificarse.
+
