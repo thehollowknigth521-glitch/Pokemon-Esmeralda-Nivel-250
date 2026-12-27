@@ -92,3 +92,15 @@ Se inspeccionó también `src/caps.c` y los accesos de experiencia encontrados p
 - `src/daycare.c` usa `MAX_LEVEL` como límite de iteraciones y como referencia al calcular el nivel después de pasos. Ambos usos necesitan una revisión específica.
 
 La auditoría confirma que los límites por medallas existentes son reutilizables. El cambio correcto no es elevar el límite de todos los Pokémon: es mantener la tabla de medallas y cambiar únicamente el tope final del jugador a 250, mientras las rutinas de generación de NPC y salvajes siguen usando el máximo original.
+
+## Cuarta pasada: ganancia de EXP durante el combate y utilidades
+
+La búsqueda de referencias a `MAX_LEVEL` detectó un punto funcional adicional que no bastaba con corregir en las tablas: `PlayerHandleExpUpdate` en `src/battle_controller_player.c` finaliza la actualización de experiencia cuando el Pokémon del jugador alcanza `MAX_LEVEL`. Si no se cambia a `MAX_PLAYER_LEVEL`, un Pokémon de nivel 100 no podría seguir recibiendo experiencia en combate aunque las tablas y el almacenamiento admitieran 250.
+
+También se identificaron usos con intención distinta:
+- `src/move_relearner.c` usa `MAX_LEVEL` como nivel de referencia cuando está activada la opción de enseñar todos los movimientos de nivel. El aplicador propuesto lo eleva al máximo del jugador.
+- `src/debug.c` limita a 100 el nivel seleccionable al crear Pokémon desde el menú de depuración; se propone elevar ese selector a 250.
+- `test/test_runner_battle.c` rechaza niveles superiores a 100 al configurar escenarios automatizados; se propone permitir hasta 250 para probar esta modificación.
+- Los límites de Battle Frontier y los datos de generación de Pokémon salvajes deben permanecer con su semántica original; no se cambiarán indiscriminadamente.
+
+El aplicador de cambios base se amplió para incluir estos casos. Se verificó que cada fragmento de reemplazo añadido aparece exactamente una vez en la revisión upstream auditada. Esta comprobación de coincidencias no equivale a ejecutar el script sobre el árbol completo ni a compilar el código.
