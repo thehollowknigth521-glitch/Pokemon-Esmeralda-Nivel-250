@@ -146,3 +146,31 @@ La inspección de funciones completas ha descubierto tres casos que no estaban c
 El cambio del aplicador se ha registrado en el commit `c1ba9512d0a4fd0b33c01f20d5272e2bff7cfbfb`. Se revisó el fragmento añadido para confirmar que los saltos de línea se representan correctamente en las cadenas de sustitución.
 
 **Pendiente de validación ejecutable:** aunque se han comprobado visualmente los fragmentos contra la revisión upstream, aún no se ha ejecutado el script en un árbol fuente completo. La siguiente prueba debe confirmar que cada sustitución encuentra exactamente el número esperado de coincidencias y que la compilación no produce errores.
+
+
+## Séptima pasada: usos restantes de `MAX_LEVEL` y aislamiento del contenido original
+
+Se consultaron las referencias de `MAX_LEVEL` en el commit PBH auditado. No todas deben convertirse en `MAX_PLAYER_LEVEL`; hacerlo indiscriminadamente alteraría contenido que debe conservar sus límites originales.
+
+### Referencias que deben permanecer en 100
+
+- `src/dexnav.c`: limita la bonificación de nivel de los encuentros DexNav. Es generación de Pokémon salvajes y debe seguir limitada a 100.
+- `include/constants/battle_frontier.h` y los cálculos de modos abiertos de la Frontera: representan las reglas originales de esos formatos, no el límite de entrenamiento del equipo del jugador.
+- `src/party_menu.c`: el límite para los modos de instalación/facilidad que devuelven `MAX_LEVEL` forma parte de sus reglas de entrada; no debe elevarse automáticamente.
+- Los valores `max_level` predeterminados del generador de encuentros salvajes permanecen en 100.
+- `MAX_LEVEL` en la aserción de `metLevel` conserva el límite de 7 bits del nivel de procedencia. No es el nivel actual del Pokémon.
+
+### Referencias de jugador que sí requieren nivel 250
+
+- Cálculo del nivel a partir de EXP, saturación de EXP, Caramelo Raro/EXP, guardería, resumen, barra de EXP, reparto de EXP, selector de depuración, re-aprendizaje y tope final tras medallas: el aplicador los cambia a `MAX_PLAYER_LEVEL`.
+- Las condiciones de nivel máximo en la interfaz de batalla deben permitir progreso hasta 250, pero no leer la entrada 251.
+
+### Conclusión de esta pasada
+
+El límite global `MAX_LEVEL` se conserva deliberadamente en 100 para que los sistemas de contenido original sigan acotados. `MAX_PLAYER_LEVEL` es el límite de progresión del equipo del jugador. Esta separación es el mecanismo principal para no subir accidentalmente los niveles de NPC, salvajes ni formatos competitivos con reglas propias.
+
+### Estado de la validación automatizada
+
+Se añadió `.github/workflows/validate-level250.yml` tanto a `dev/nivel-250` como a `main`. El workflow instala las dependencias Linux, valida la sintaxis Python, ejecuta las pruebas matemáticas, aplica los dos scripts sobre la revisión PBH fijada y ejecuta `make -j2`. No publica la ROM como artefacto.
+
+La API no muestra ejecuciones asociadas a los commits que añadieron el workflow. Las escrituras hechas mediante la integración de GitHub no inician automáticamente workflows; el primer lanzamiento debe hacerse desde la pestaña **Actions** de GitHub mediante **Run workflow**, seleccionando la rama `main`. Hasta que esa ejecución termine, no hay resultado de compilación que se pueda declarar.
