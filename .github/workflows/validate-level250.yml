@@ -1,0 +1,60 @@
+name: Validate level-250 implementation
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - dev/nivel-250
+    paths:
+      - "tools/**"
+      - "tests/**"
+      - ".github/workflows/validate-level250.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout project scripts and tests
+        uses: actions/checkout@v4
+        with:
+          ref: dev/nivel-250
+
+      - name: Checkout audited Spanish base
+        uses: actions/checkout@v4
+        with:
+          repository: ivaantxo/Pokeemerald-Base-Hispana
+          ref: 74c8121ffd01a27b349975693e18537dade38b34
+          path: base
+          fetch-depth: 0
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential binutils-arm-none-eabi gcc-arm-none-eabi libnewlib-arm-none-eabi libpng-dev python3
+
+      - name: Check Python syntax and mathematical tests
+        run: |
+          python3 -m py_compile tools/apply_level250_core.py tools/extend_experience_tables.py
+          python3 -m unittest discover -s tests -v
+
+      - name: Apply level-250 source changes
+        working-directory: base
+        run: |
+          cp -a ../tools/. tools/
+          python3 tools/apply_level250_core.py
+          python3 tools/extend_experience_tables.py
+
+      - name: Build Emerald ROM
+        working-directory: base
+        run: make -j2
+
+      - name: Report build result
+        if: success()
+        run: |
+          echo "## Level-250 validation passed" >> "$GITHUB_STEP_SUMMARY"
+          echo "The audited source revision accepted the patches, the mathematical tests passed, and the ROM compiled." >> "$GITHUB_STEP_SUMMARY"
+          echo "The generated ROM was not uploaded as an artifact." >> "$GITHUB_STEP_SUMMARY"
