@@ -32,7 +32,7 @@ REPLACEMENTS = {
     ],
     "src/battle_controller_player.c": [
         ("    if (GetBattlerCoordsIndex(battler) == BATTLE_COORDS_DOUBLES || monId != gBattlerPartyIndexes[battler]) // Give exp without moving the expbar.",
-         "    if (GetMonData(&gPlayerParty[monId], MON_DATA_LEVEL) >= MAX_PLAYER_LEVEL)\\n    {\\n        gBattlerControllerFuncs[battler] = Controller_WaitForString;\\n        DestroyTask(taskId);\\n        return;\\n    }\\n\\n    if (GetBattlerCoordsIndex(battler) == BATTLE_COORDS_DOUBLES || monId != gBattlerPartyIndexes[battler]) // Give exp without moving the expbar."),
+         "    if (GetMonData(&gPlayerParty[monId], MON_DATA_LEVEL) >= MAX_PLAYER_LEVEL)\n    {\n        gBattlerControllerFuncs[battler] = Controller_WaitForString;\n        DestroyTask(taskId);\n        return;\n    }\n\n    if (GetBattlerCoordsIndex(battler) == BATTLE_COORDS_DOUBLES || monId != gBattlerPartyIndexes[battler]) // Give exp without moving the expbar."),
         ("if (GetMonData(&gPlayerParty[monId], MON_DATA_LEVEL) >= MAX_LEVEL)",
          "if (GetMonData(&gPlayerParty[monId], MON_DATA_LEVEL) >= MAX_PLAYER_LEVEL)"),
     ],
