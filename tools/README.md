@@ -15,6 +15,8 @@ El primer script aplica reemplazos exactos en:
 - `include/constants/pokemon.h`: añade `MAX_PLAYER_LEVEL 250`, conservando `MAX_LEVEL 100` para contenido original.
 - `include/pokemon.h`: amplía EXP de 21 a 24 bits y la declaración externa de la tabla.
 - `src/pokemon.c`: amplía cálculo de nivel y saturación de EXP; añade aserción estática para el máximo calculado.
+- `src/battle_controller_player.c`: permite que los Pokémon del jugador sigan recibiendo EXP después del nivel 100.
+- `src/move_relearner.c`, `src/debug.c` y `test/test_runner_battle.c`: amplía los límites de sus herramientas/consultas para contemplar el nivel 250.
 - `src/caps.c`: mantiene los topes por medallas y eleva el retorno final a 250.
 - `src/pokemon_summary_screen.c` y `src/battle_interface.c`: adapta las barras/consultas de EXP para el nuevo máximo.
 - `src/daycare.c`: permite procesar hasta 250 subidas.
