@@ -18,7 +18,7 @@ Repositorio upstream: https://github.com/ivaantxo/Pokeemerald-Base-Hispana
 
 1. `include/constants/pokemon.h` define actualmente `MAX_LEVEL 100`.
 2. `include/pokemon.h` almacena el nivel actual de un Pokémon en un campo `u8 level`; ese campo puede representar 250.
-3. En `include/pokemon.h`, `PokemonSubstruct0` reserva actualmente 21 bits para `experience`, 8 bits para `nickname11` y 3 bits sin uso. Los 3 bits libres están contiguos al campo de experiencia en el mismo bloque de 32 bits.
+3. En `include/pokemon.h`, `PokemonSubstruct0` reserva actualmente 21 bits para `experience`, 8 bits para `nickname11` y 3 bits sin uso. El conjunto ocupa exactamente 32 bits.
 4. `src/pokemon.c` contiene una aserción que impide superar el límite de 21 bits: `STATIC_ASSERT(MAX_LEVEL <= 100, ...)`.
 5. `src/data/pokemon/experience_tables.h` define las tablas de experiencia con tamaño `MAX_LEVEL + 1`; las seis curvas se calculan mediante fórmulas.
 6. Las rutinas de cálculo de nivel, caramelos raros, guardería, pantalla de resumen y barra de experiencia de combate indexan esas tablas. No basta con cambiar la constante.
@@ -33,12 +33,13 @@ La auditoría numérica de las fórmulas actuales muestra que la curva fluctuant
 - Coste de 99→100: 68.116
 - Experiencia total calculada al nivel 250: 11.857.400
 
-Ese total necesita 24 bits (máximo representable: 16.777.215), por lo que los 21 bits actuales no bastan. Sin embargo, la estructura actual tiene 3 bits contiguos sin uso junto al campo `experience`. La solución candidata es ampliar ese campo de 21 a 24 bits y retirar esos 3 bits de relleno, manteniendo el tamaño total de la subestructura. Esto debe confirmarse con compilación, pruebas de checksum y pruebas de guardado; no se considera validado todavía.
+Ese total necesita 24 bits (máximo representable: 16.777.215), por lo que los 21 bits actuales no bastan. La solución candidata es ampliar `experience` de 21 a 24 bits y eliminar los 3 bits sin uso posteriores. El campo `nickname11` se desplazaría dentro de ese mismo bloque de 32 bits; el tamaño total de la subestructura podría mantenerse, pero cambia la disposición de los bits y por tanto el formato de los datos Pokémon guardados. No se debe asumir compatibilidad con partidas existentes: habrá que definir y probar una migración o declarar que se necesita una partida nueva. La viabilidad de este cambio debe confirmarse con compilación, pruebas de checksum y pruebas de guardado; no se considera validado todavía.
 
 Las fórmulas de niveles 1–100 deben conservarse sin cambios. Para 101–250, cada entrada nueva sería la anterior más `EXP(100) - EXP(99)` para la curva correspondiente.
 
 ## Riesgos y trabajo pendiente
 
+- Comprobar el cambio de disposición de bits de `PokemonSubstruct0`, la serialización y los checksums; establecer una política de compatibilidad/migración de partidas guardadas.
 - Auditar todos los lugares donde se compara con `MAX_LEVEL` o se indexa la experiencia, especialmente el nivel 250 para evitar accesos fuera de rango al calcular el siguiente nivel.
 - Revisar los límites de nivel de movimientos aprendidos, evoluciones, caramelos raros, guardería, guardado/carga, intercambio y pantalla de resumen.
 - Confirmar que el protocolo de combate por cable/inalámbrico y las estructuras de batalla aceptan niveles 101–250. Que el campo sea `u8` no garantiza por sí solo que todos los formatos de comunicación lo sean.
