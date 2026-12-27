@@ -2,7 +2,7 @@
 """Apply the audited core level-250 changes to a Pokeemerald-Base-Hispana tree.
 
 Run from the upstream repository root after copying this project into tools/.
-Every edit is an exact, single-occurrence replacement. The script aborts if the
+Every edit checks an exact expected occurrence count. The script aborts if the
 source differs from the audited revision rather than guessing at a new layout.
 """
 from pathlib import Path
@@ -20,7 +20,7 @@ REPLACEMENTS = {
     ],
     "src/pokemon.c": [
         ("STATIC_ASSERT(MAX_LEVEL <= 100, PokemonSubstruct0_experience_PotentiallTooSmall); // Maximum of ~2 million exp.",
-         "STATIC_ASSERT(MAX_PLAYER_LEVEL <= 250, PokemonSubstruct0_experience_TooSmall); // 24-bit EXP supports the level-250 curves."),
+         "STATIC_ASSERT(MAX_PLAYER_LEVEL <= 250, PokemonSubstruct0_experience_TooSmall); // 24-bit EXP supports the level-250 curves.\nSTATIC_ASSERT(11857400 < (1 << 24), PokemonSubstruct0_experience_24BitsTooSmall);"),
         ("while (level <= MAX_LEVEL && gExperienceTables[gSpeciesInfo[species].growthRate][level] <= exp)",
          "while (level <= MAX_PLAYER_LEVEL && gExperienceTables[gSpeciesInfo[species].growthRate][level] <= exp)", 2),
         ("if (expPoints > gExperienceTables[gSpeciesInfo[species].growthRate][MAX_LEVEL])\n    {\n        expPoints = gExperienceTables[gSpeciesInfo[species].growthRate][MAX_LEVEL];",
