@@ -104,3 +104,32 @@ También se identificaron usos con intención distinta:
 - Los límites de Battle Frontier y los datos de generación de Pokémon salvajes deben permanecer con su semántica original; no se cambiarán indiscriminadamente.
 
 El aplicador de cambios base se amplió para incluir estos casos. Se verificó que cada fragmento de reemplazo añadido aparece exactamente una vez en la revisión upstream auditada. Esta comprobación de coincidencias no equivale a ejecutar el script sobre el árbol completo ni a compilar el código.
+
+
+## Quinta pasada: empaquetado, guardados e intercambio/combate por cable
+
+Se revisaron `include/pokemon.h`, `src/pokemon.c`, `src/trade.c`, `src/link.c` y las rutinas de transferencia de equipos del motor de batalla, en el commit upstream `74c8121ffd01a27b349975693e18537dade38b34`.
+
+### Resultados confirmados
+
+1. **El tamaño del bloque seguro puede conservarse.** `PokemonSubstruct0` distribuye actualmente 32 bits entre `experience:21`, `nickname11:8` y `unused_04:3`. Al redefinirlo como `experience:24` seguido de `nickname11:8`, el total sigue siendo 32 bits. Esto conserva el tamaño de cada substruct y, por extensión, el tamaño de `BoxPokemon` y `Pokemon`, aunque cambia el significado/posición de los bits y hace incompatibles los guardados anteriores. Se mantiene el requisito de partida nueva.
+2. **Checksum y cifrado recorren el bloque seguro completo.** Las rutinas de checksum, cifrado y descifrado iteran sobre `boxMon->secure.raw` usando `ARRAY_COUNT`. Si el tamaño de los substructs se conserva, esas rutinas siguen cubriendo el mismo número de palabras; aun así, debe probarse en ROM que escribir, guardar, apagar, cargar y volver a editar un Pokémon con más de 21 bits de EXP conserva el valor y el checksum.
+3. **Los accesores usan un tipo de 32 bits.** `MON_DATA_EXP` devuelve el campo como valor de datos y el setter usa `SET32`. Un campo de 24 bits cabe en esa ruta. La prueba debe incluir valores superiores a `0x1FFFFF` (el máximo de 21 bits) y el máximo de la curva fluctuante al nivel 250 (`11.857.400`).
+4. **Intercambio: los equipos se envían como bytes de `struct Pokemon`.** `src/trade.c` copia bloques de dos Pokémon con `sizeof(struct Pokemon) * 2`. Por tanto, conservar el tamaño de `struct Pokemon` evita desplazar el tamaño de los bloques de intercambio dentro de esta misma versión modificada. No implica compatibilidad con una ROM sin modificar: el significado del campo de experiencia será distinto y no se debe intercambiar entre builds diferentes.
+5. **Combate por cable: se transmiten equipos y Pokémon de batalla por bloques.** `src/link.c` y el código de batalla usan `sizeof(struct Pokemon)`/`sizeof(struct BattlePokemon)` para transferir estructuras. `BattlePokemon.level` es `u8` y `BattlePokemon.experience` es `u32`; ambos anchos pueden representar los niveles/EXP previstos. Aun así, las rutinas de carga de datos, el nivel enviado y la lógica de sincronización deben probarse en una batalla entre dos consolas/emuladores que ejecuten exactamente el mismo hack.
+6. **`metLevel` no es el nivel actual.** Se almacena como `u16 metLevel:7` y se copia al dato de procedencia del Pokémon. No es el campo `level` del equipo ni `BattlePokemon.level`. Se mantiene en 7 bits para no cambiar el formato de procedencia: la implementación no debe escribir ahí el nivel actual al subirlo ni al intercambiarlo. Un Pokémon capturado originalmente a nivel 100 seguirá teniendo `metLevel = 100` aunque después alcance 250.
+
+### Correcciones y cautelas
+
+- La frase de la primera sección que indicaba que los 3 bits reservados no eran contiguos a `experience` es incorrecta: los campos aparecen consecutivamente dentro del mismo grupo de bits y la suma es 21 + 8 + 3 = 32. La redistribución a 24 + 8 es viable en tamaño, pendiente de confirmar con el compilador objetivo y pruebas.
+- No se debe prometer compatibilidad de intercambio/combate con el juego oficial ni con builds anteriores. La garantía objetivo es entre copias del mismo hack y de la misma versión.
+- No se ha verificado todavía una sesión real de intercambio o combate multijugador; la inspección del código solo confirma los anchos y los tamaños de transferencia utilizados.
+
+### Pruebas nuevas obligatorias
+
+- Crear un Pokémon de cada curva con EXP por encima de `0x1FFFFF`, guardar y recargar varias veces y comprobar `MON_DATA_EXP`, nivel y checksum.
+- Probar Pokémon de nivel 100, 101, 127, 128, 249 y 250 en resumen, combate y guardado. El caso 128 debe comprobar que `metLevel` permanece como procedencia original y no se trunca/modifica al cambiar el nivel actual.
+- Intercambiar equipos que incluyan Pokémon por encima del nivel 100 entre dos instancias del mismo build; comprobar nivel, EXP, movimientos, objeto, OT y checksum tras el intercambio.
+- Iniciar combate link con Pokémon por encima del nivel 100 y verificar que ambas partes muestran y calculan el mismo nivel y estadísticas.
+- Comprobar explícitamente que entrenadores NPC y encuentros salvajes conservan sus niveles originales, tanto en combate normal como en link.
+
