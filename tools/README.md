@@ -14,11 +14,11 @@ python3 tools/extend_experience_tables.py
 El primer script aplica reemplazos exactos en:
 - `include/constants/pokemon.h`: añade `MAX_PLAYER_LEVEL 250`, conservando `MAX_LEVEL 100` para contenido original.
 - `include/pokemon.h`: amplía EXP de 21 a 24 bits y la declaración externa de la tabla.
-- `src/pokemon.c`: amplía cálculo de nivel y saturación de EXP; añade aserción estática para el máximo calculado.
-- `src/battle_controller_player.c`: permite que los Pokémon del jugador sigan recibiendo EXP después del nivel 100.
+- `src/pokemon.c`: amplía cálculo de nivel y saturación de EXP; adapta los topes de Caramelo Raro/Caramelo EXP y añade aserción estática para el máximo calculado.
+- `src/battle_controller_player.c`: permite que los Pokémon del jugador sigan recibiendo EXP después del nivel 100 y evita repartir EXP a reservas que ya alcanzaron el nivel 250.
 - `src/move_relearner.c`, `src/debug.c` y `test/test_runner_battle.c`: amplía los límites de sus herramientas/consultas para contemplar el nivel 250.
 - `src/caps.c`: mantiene los topes por medallas y eleva el retorno final a 250.
-- `src/pokemon_summary_screen.c` y `src/battle_interface.c`: adapta las barras/consultas de EXP para el nuevo máximo.
+- `src/pokemon_summary_screen.c` y `src/battle_interface.c`: adapta las barras/consultas de EXP para el nuevo máximo y evita consultar `tabla[251]` al nivel 250.
 - `src/daycare.c`: permite procesar hasta 250 subidas.
 
 El segundo script modifica `src/data/pokemon/experience_tables.h`: amplía la dimensión de `gExperienceTables`, conserva los valores originales de 0–100 y añade entradas 101–250 con el coste fijo por curva.
@@ -35,8 +35,8 @@ Estas pruebas validan los costes constantes y que el máximo calculado cabe en 2
 
 ## Pendiente antes de una ROM jugable
 
-- Auditar el resto de los usos de `MAX_LEVEL`, los caramelos raros, la guardería completa, evolución y aprendizaje de movimientos.
-- Revisar serialización de batalla/intercambio y el campo `metLevel` (7 bits) para Pokémon originados por encima de nivel 127.
+- Terminar la auditoría de los usos restantes de `MAX_LEVEL`, evolución y aprendizaje de movimientos; separar los límites de contenido original del límite del jugador.
+- Ejecutar pruebas de guardado y checksum con EXP superior a 21 bits, e intercambios/combates link entre dos copias idénticas del hack. `metLevel` (7 bits) debe seguir reflejando el nivel de procedencia, no el nivel actual.
 - Compilar la ROM, ejecutar pruebas de guardado nuevo y probar batallas entre dos copias del hack.
 - Verificar que los niveles de NPC y Pokémon salvajes permanecen idénticos a la base.
 
