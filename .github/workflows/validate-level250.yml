@@ -50,9 +50,17 @@ jobs:
         working-directory: base
         run: make -j2
 
+      - name: Upload compiled ROM
+        uses: actions/upload-artifact@v4
+        with:
+          name: pokemon-esmeralda-nivel-250
+          path: base/pokeemerald.gba
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Report build result
         if: success()
         run: |
           echo "## Level-250 validation passed" >> "$GITHUB_STEP_SUMMARY"
           echo "The audited source revision accepted the patches, the mathematical tests passed, and the ROM compiled." >> "$GITHUB_STEP_SUMMARY"
-          echo "The generated ROM was not uploaded as an artifact." >> "$GITHUB_STEP_SUMMARY"
+          echo "The compiled pokeemerald.gba ROM is available in the workflow artifacts for 14 days." >> "$GITHUB_STEP_SUMMARY"
