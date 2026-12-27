@@ -79,3 +79,16 @@ Los campos de `PokemonSubstruct0` ocupan actualmente 32 bits en total: `experien
 - Auditar el paquete de batalla e intercambio antes de afirmar compatibilidad entre dos copias del hack.
 - Mantener `MAX_LEVEL = 100` como límite de datos de contenido original y crear un nombre separado para el límite del jugador. Los datos de entrenadores y encuentros salvajes no deben regenerarse ni modificarse.
 
+## Tercera pasada: topes por medallas y puntos de entrada de EXP
+
+Se inspeccionó también `src/caps.c` y los accesos de experiencia encontrados por búsqueda de símbolos:
+
+- `GetCurrentLevelCap()` devuelve actualmente los topes por medallas (15, 19, 24, 29, 31, 33, 42, 46 y 58) y, al terminar la lista o no usar el sistema de topes, devuelve `MAX_LEVEL`. Para cumplir el diseño, el retorno final debe pasar a `MAX_PLAYER_LEVEL`, pero las entradas por medalla deben permanecer intactas.
+- `TryIncrementMonLevel()` ya consulta `GetCurrentLevelCap()`; por ello, el cambio del retorno final permite alcanzar 250 después del último hito, siempre que su recorte de EXP y el tamaño de tabla también se amplíen.
+- `GetSoftLevelCapExpValue()` escala la experiencia según la diferencia respecto al tope actual. Debe conservarse: no sustituir el sistema de topes blandos por un aumento global que afecte la progresión de la historia.
+- El acceso de `MON_DATA_EXP` en `src/pokemon.c` lee/escribe el campo `experience` de `PokemonSubstruct0`. Al ampliar ese campo a 24 bits, debe comprobarse el tipo temporal usado por los setters y que el checksum siga cubriendo el mismo tamaño de substruct.
+- `src/battle_interface.c` indexa la tabla con el nivel actual para dibujar la barra de EXP. Con una tabla hasta 250 puede seguir funcionando, pero necesita una condición explícita para el nivel máximo para no consultar un siguiente nivel inexistente.
+- `src/pokemon_summary_screen.c` tiene una condición `sum->level < MAX_LEVEL` antes de consultar `level + 1`; debe cambiar al límite de jugador.
+- `src/daycare.c` usa `MAX_LEVEL` como límite de iteraciones y como referencia al calcular el nivel después de pasos. Ambos usos necesitan una revisión específica.
+
+La auditoría confirma que los límites por medallas existentes son reutilizables. El cambio correcto no es elevar el límite de todos los Pokémon: es mantener la tabla de medallas y cambiar únicamente el tope final del jugador a 250, mientras las rutinas de generación de NPC y salvajes siguen usando el máximo original.
