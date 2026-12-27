@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""Apply the audited core level-250 changes to a Pokeemerald-Base-Hispana tree.
+
+Run from the upstream repository root after copying this project into tools/.
+Every edit is an exact, single-occurrence replacement. The script aborts if the
+source differs from the audited revision rather than guessing at a new layout.
+"""
+from pathlib import Path
+
+REPLACEMENTS = {
+    "include/constants/pokemon.h": [
+        ("#define MIN_LEVEL 1\n#define MAX_LEVEL 100\n",
+         "#define MIN_LEVEL 1\n#define MAX_LEVEL 100 // Original content limit for NPCs and wild Pokémon.\n#define MAX_PLAYER_LEVEL 250\n"),
+    ],
+    "include/pokemon.h": [
+        ("    u32 experience:21;\n    u32 nickname11:8; // 11th character of nickname.\n    u32 unused_04:3;\n",
+         "    u32 experience:24; // Supports the player's level-250 EXP total.\n    u32 nickname11:8; // 11th character of nickname.\n"),
+        ("extern const u32 gExperienceTables[][MAX_LEVEL + 1];",
+         "extern const u32 gExperienceTables[][MAX_PLAYER_LEVEL + 1];"),
+    ],
+    "src/pokemon.c": [
+        ("STATIC_ASSERT(MAX_LEVEL <= 100, PokemonSubstruct0_experience_PotentiallTooSmall); // Maximum of ~2 million exp.",
+         "STATIC_ASSERT(MAX_PLAYER_LEVEL <= 250, PokemonSubstruct0_experience_TooSmall); // 24-bit EXP supports the level-250 curves."),
+        ("while (level <= MAX_LEVEL && gExperienceTables[gSpeciesInfo[species].growthRate][level] <= exp)",
+         "while (level <= MAX_PLAYER_LEVEL && gExperienceTables[gSpeciesInfo[species].growthRate][level] <= exp)"),
+        ("if (expPoints > gExperienceTables[gSpeciesInfo[species].growthRate][MAX_LEVEL])\n    {\n        expPoints = gExperienceTables[gSpeciesInfo[species].growthRate][MAX_LEVEL];",
+         "if (expPoints > gExperienceTables[gSpeciesInfo[species].growthRate][MAX_PLAYER_LEVEL])\n    {\n        expPoints = gExperienceTables[gSpeciesInfo[species].growthRate][MAX_PLAYER_LEVEL];"),
+    ],
+    "src/caps.c": [
+        ("    return MAX_LEVEL;\n}\n\nu32 GetSoftLevelCapExpValue",
+         "    return MAX_PLAYER_LEVEL;\n}\n\nu32 GetSoftLevelCapExpValue"),
+    ],
+    "src/pokemon_summary_screen.c": [
+        ("if (sum->level < MAX_LEVEL)\n        expToNextLevel = gExperienceTables[gSpeciesInfo[sum->species].growthRate][sum->level + 1] - sum->exp;",
+         "if (sum->level < MAX_PLAYER_LEVEL)\n        expToNextLevel = gExperienceTables[gSpeciesInfo[sum->species].growthRate][sum->level + 1] - sum->exp;"),
+        ("if (summary->level < MAX_LEVEL)\n    {\n        u32 expBetweenLevels",
+         "if (summary->level < MAX_PLAYER_LEVEL)\n    {\n        u32 expBetweenLevels"),
+    ],
+    "src/battle_interface.c": [
+        ("            currLevelExp = gExperienceTables[gSpeciesInfo[species].growthRate][level];\n            currExpBarValue = exp - currLevelExp;\n            maxExpBarValue = gExperienceTables[gSpeciesInfo[species].growthRate][level + 1] - currLevelExp;",
+         "            currLevelExp = gExperienceTables[gSpeciesInfo[species].growthRate][level];\n            if (level < MAX_PLAYER_LEVEL)\n            {\n                currExpBarValue = exp - currLevelExp;\n                maxExpBarValue = gExperienceTables[gSpeciesInfo[species].growthRate][level + 1] - currLevelExp;\n            }\n            else\n            {\n                currExpBarValue = 0;\n                maxExpBarValue = 0;\n            }"),
+        ("if (level >= MAX_LEVEL)\n", "if (level >= MAX_PLAYER_LEVEL)\n"),
+    ],
+    "src/daycare.c": [
+        ("for (i = 0; i < MAX_LEVEL; i++)",
+         "for (i = 0; i < MAX_PLAYER_LEVEL; i++)"),
+    ],
+}
+
+def replace_once(path: Path, old: str, new: str) -> None:
+    text = path.read_text(encoding="utf-8")
+    count = text.count(old)
+    if count != 1:
+        raise SystemExit(f"{path}: se esperaba una coincidencia exacta y se encontraron {count}; no se modificó este archivo.")
+    path.write_text(text.replace(old, new, 1), encoding="utf-8")
+
+def main() -> None:
+    for name, edits in REPLACEMENTS.items():
+        path = Path(name)
+        if not path.is_file():
+            raise SystemExit(f"No existe {path}; ejecuta el script desde la raíz del árbol fuente.")
+        for old, new in edits:
+            replace_once(path, old, new)
+        print(f"Actualizado: {path}")
+    print("Cambios base aplicados. Aún hay que extender las tablas de EXP y compilar/probar.")
+
+if __name__ == "__main__":
+    main()
