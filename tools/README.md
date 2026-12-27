@@ -1,24 +1,41 @@
 # Herramientas de desarrollo
 
-## Extender las tablas de experiencia
+Estas herramientas son una **capa de cambios fuente en preparación**, no una ROM ni un parche BPS. Están escritas contra la revisión auditada de Pokeemerald-Base-Hispana `74c8121ffd01a27b349975693e18537dade38b34`.
 
-Con una copia local de `Pokeemerald-Base-Hispana` en la revisión auditada, copia este repositorio o el script a la raíz de la base y ejecuta:
+## Aplicar los cambios base
+
+Copia este repositorio dentro de una copia local de la base hispana, conservando la carpeta `tools/`, y ejecuta desde la raíz del árbol fuente:
 
 ```sh
+python3 tools/apply_level250_core.py
 python3 tools/extend_experience_tables.py
 ```
 
-El script modifica `src/data/pokemon/experience_tables.h`:
-- amplía la dimensión de `gExperienceTables` a `MAX_PLAYER_LEVEL + 1`;
-- conserva los valores originales de los niveles 0–100;
-- añade los niveles 101–250 como inicializadores designados, con incremento constante por curva.
+El primer script aplica reemplazos exactos en:
+- `include/constants/pokemon.h`: añade `MAX_PLAYER_LEVEL 250`, conservando `MAX_LEVEL 100` para contenido original.
+- `include/pokemon.h`: amplía EXP de 21 a 24 bits y la declaración externa de la tabla.
+- `src/pokemon.c`: amplía cálculo de nivel y saturación de EXP; añade aserción estática para el máximo calculado.
+- `src/caps.c`: mantiene los topes por medallas y eleva el retorno final a 250.
+- `src/pokemon_summary_screen.c` y `src/battle_interface.c`: adapta las barras/consultas de EXP para el nuevo máximo.
+- `src/daycare.c`: permite procesar hasta 250 subidas.
 
-Antes de compilar, debe añadirse `MAX_PLAYER_LEVEL 250` a `include/constants/pokemon.h`. El script no realiza todavía los cambios restantes de representación de EXP, cálculo de nivel, topes, interfaz, combate ni guardado.
+El segundo script modifica `src/data/pokemon/experience_tables.h`: amplía la dimensión de `gExperienceTables`, conserva los valores originales de 0–100 y añade entradas 101–250 con el coste fijo por curva.
 
-Pruebas de los vectores de referencia:
+Los scripts abortan si la fuente no coincide con los fragmentos auditados; no intentan adivinar cambios sobre una revisión distinta. El aplicador base no es idempotente: ejecútalo una sola vez sobre una copia limpia.
+
+## Pruebas de vectores matemáticos
 
 ```sh
 python3 -m unittest tests/test_level250_experience.py
 ```
 
-Este generador es una primera pieza del trabajo, no una implementación completa ni un parche jugable.
+Estas pruebas validan los costes constantes y que el máximo calculado cabe en 24 bits. **No** sustituyen la compilación ni las pruebas en emulador.
+
+## Pendiente antes de una ROM jugable
+
+- Auditar el resto de los usos de `MAX_LEVEL`, los caramelos raros, la guardería completa, evolución y aprendizaje de movimientos.
+- Revisar serialización de batalla/intercambio y el campo `metLevel` (7 bits) para Pokémon originados por encima de nivel 127.
+- Compilar la ROM, ejecutar pruebas de guardado nuevo y probar batallas entre dos copias del hack.
+- Verificar que los niveles de NPC y Pokémon salvajes permanecen idénticos a la base.
+
+No se ha ejecutado todavía este conjunto contra un árbol fuente completo, no se ha compilado una ROM y no existe parche BPS.
