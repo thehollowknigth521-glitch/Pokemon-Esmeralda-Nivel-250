@@ -26,6 +26,22 @@ REPLACEMENTS = {
         ("if (expPoints > gExperienceTables[gSpeciesInfo[species].growthRate][MAX_LEVEL])\n    {\n        expPoints = gExperienceTables[gSpeciesInfo[species].growthRate][MAX_LEVEL];",
          "if (expPoints > gExperienceTables[gSpeciesInfo[species].growthRate][MAX_PLAYER_LEVEL])\n    {\n        expPoints = gExperienceTables[gSpeciesInfo[species].growthRate][MAX_PLAYER_LEVEL];"),
     ],
+    "src/battle_controller_player.c": [
+        ("if (GetMonData(&gPlayerParty[monId], MON_DATA_LEVEL) >= MAX_LEVEL)",
+         "if (GetMonData(&gPlayerParty[monId], MON_DATA_LEVEL) >= MAX_PLAYER_LEVEL)"),
+    ],
+    "src/move_relearner.c": [
+        ("u32 level = (P_ENABLE_ALL_LEVEL_UP_MOVES ? MAX_LEVEL : GetLevelFromBoxMonExp(mon));",
+         "u32 level = (P_ENABLE_ALL_LEVEL_UP_MOVES ? MAX_PLAYER_LEVEL : GetLevelFromBoxMonExp(mon));"),
+    ],
+    "src/debug.c": [
+        ("Debug_HandleInput_Numeric(taskId, 1, MAX_LEVEL, 3)",
+         "Debug_HandleInput_Numeric(taskId, 1, MAX_PLAYER_LEVEL, 3)"),
+    ],
+    "test/test_runner_battle.c": [
+        ("INVALID_IF(level == 0 || level > MAX_LEVEL, \"Illegal level: %d\", level);",
+         "INVALID_IF(level == 0 || level > MAX_PLAYER_LEVEL, \"Illegal level: %d\", level);"),
+    ],
     "src/caps.c": [
         ("    return MAX_LEVEL;\n}\n\nu32 GetSoftLevelCapExpValue",
          "    return MAX_PLAYER_LEVEL;\n}\n\nu32 GetSoftLevelCapExpValue"),
