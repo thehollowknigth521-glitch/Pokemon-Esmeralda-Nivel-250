@@ -1,0 +1,51 @@
+# Auditoría técnica inicial
+
+Fecha de auditoría: 2026-12-27
+
+## Compatibilidad de la ROM española
+
+La base **Pokeemerald Base Hispana** declara en `rom.sha1`:
+
+```
+FE1558A3DCB0360AB558969E09B690888B846DD9  pokeemerald_es.gba
+```
+
+Coincide exactamente con la ROM de referencia del proyecto (SHA-1 `fe1558a3dcb0360ab558969e09b690888b846dd9`). Esto convierte a PBH en una base técnicamente adecuada para investigar la edición BPES, en lugar de partir de la descompilación inglesa sin adaptar.
+
+Repositorio upstream: https://github.com/ivaantxo/Pokeemerald-Base-Hispana
+
+## Hallazgos relevantes
+
+1. `include/constants/pokemon.h` define actualmente `MAX_LEVEL 100`.
+2. `include/pokemon.h` almacena el nivel actual de un Pokémon en un campo `u8 level`; ese campo puede representar 250.
+3. En `include/pokemon.h`, `PokemonSubstruct0` reserva actualmente 21 bits para `experience`, 8 bits para `nickname11` y 3 bits sin uso. Los 3 bits libres están contiguos al campo de experiencia en el mismo bloque de 32 bits.
+4. `src/pokemon.c` contiene una aserción que impide superar el límite de 21 bits: `STATIC_ASSERT(MAX_LEVEL <= 100, ...)`.
+5. `src/data/pokemon/experience_tables.h` define las tablas de experiencia con tamaño `MAX_LEVEL + 1`; las seis curvas se calculan mediante fórmulas.
+6. Las rutinas de cálculo de nivel, caramelos raros, guardería, pantalla de resumen y barra de experiencia de combate indexan esas tablas. No basta con cambiar la constante.
+
+## Diseño de experiencia propuesto
+
+La petición es que el coste de cada nivel posterior al 100 sea constante e igual al coste del nivel 99→100 de la curva de crecimiento del Pokémon.
+
+La auditoría numérica de las fórmulas actuales muestra que la curva fluctuante es la que más experiencia acumularía bajo esa regla:
+
+- Experiencia al nivel 100: 1.640.000
+- Coste de 99→100: 68.116
+- Experiencia total calculada al nivel 250: 11.857.400
+
+Ese total necesita 24 bits (máximo representable: 16.777.215), por lo que los 21 bits actuales no bastan. Sin embargo, la estructura actual tiene 3 bits contiguos sin uso junto al campo `experience`. La solución candidata es ampliar ese campo de 21 a 24 bits y retirar esos 3 bits de relleno, manteniendo el tamaño total de la subestructura. Esto debe confirmarse con compilación, pruebas de checksum y pruebas de guardado; no se considera validado todavía.
+
+Las fórmulas de niveles 1–100 deben conservarse sin cambios. Para 101–250, cada entrada nueva sería la anterior más `EXP(100) - EXP(99)` para la curva correspondiente.
+
+## Riesgos y trabajo pendiente
+
+- Auditar todos los lugares donde se compara con `MAX_LEVEL` o se indexa la experiencia, especialmente el nivel 250 para evitar accesos fuera de rango al calcular el siguiente nivel.
+- Revisar los límites de nivel de movimientos aprendidos, evoluciones, caramelos raros, guardería, guardado/carga, intercambio y pantalla de resumen.
+- Confirmar que el protocolo de combate por cable/inalámbrico y las estructuras de batalla aceptan niveles 101–250. Que el campo sea `u8` no garantiza por sí solo que todos los formatos de comunicación lo sean.
+- Mantener sin cambios los niveles definidos en los datos de Pokémon salvajes y entrenadores NPC; no aplicar el nuevo límite a la generación de sus equipos.
+- La base de expansión indica que su multijugador es entre juegos construidos sobre pokeemerald-expansion y no es compatible con los juegos oficiales. Por tanto, los combates humanos previstos serán entre copias del mismo hack, salvo que se diseñe y pruebe expresamente otra compatibilidad.
+- Compilar, ejecutar pruebas automatizadas y probar en emulador/hardware antes de generar el parche BPS.
+
+## Estado
+
+**No hay todavía una implementación ni un parche.** Esta auditoría identifica una ruta viable para empezar el desarrollo, pero la modificación del formato de experiencia y la compatibilidad de combates todavía necesitan implementación y pruebas.
