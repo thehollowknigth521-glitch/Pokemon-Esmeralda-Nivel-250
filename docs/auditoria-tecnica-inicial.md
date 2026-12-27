@@ -33,16 +33,18 @@ La auditoría numérica de las fórmulas actuales muestra que la curva fluctuant
 - Coste de 99→100: 68.116
 - Experiencia total calculada al nivel 250: 11.857.400
 
-Ese total necesita 24 bits (máximo representable: 16.777.215), por lo que los 21 bits actuales no bastan. Una opción es reorganizar los 32 bits para que `experience` use 24 bits y `nickname11` 8 bits, eliminando los 3 bits sin uso. Esto conserva el tamaño total de ese bloque, pero cambia la disposición binaria y por tanto el formato de los datos Pokémon guardados. No se debe asumir compatibilidad con partidas existentes: habrá que definir y probar una migración o declarar que se necesita una partida nueva. Otra opción sería reservar almacenamiento adicional en otra parte de los datos del Pokémon, lo que tendría sus propios riesgos. Ninguna solución está implementada ni validada.
+Ese total necesita 24 bits (máximo representable: 16.777.215), por lo que los 21 bits actuales no bastan. Una opción es reorganizar los 32 bits para que `experience` use 24 bits y `nickname11` 8 bits, eliminando los 3 bits sin uso. Esto conserva el tamaño total de ese bloque, pero cambia la disposición binaria y por tanto el formato de los datos Pokémon guardados.
+
+**Decisión acordada:** el usuario acepta que el hack requiera una partida nueva. No se priorizará la migración ni la compatibilidad con partidas guardadas originales. La implementación deberá inicializar y guardar correctamente el nuevo formato desde cero, y documentar claramente que los guardados antiguos no son compatibles.
 
 Las fórmulas de niveles 1–100 deben conservarse sin cambios. Para 101–250, cada entrada nueva sería la anterior más `EXP(100) - EXP(99)` para la curva correspondiente.
 
 ## Riesgos y trabajo pendiente
 
-- Comprobar el cambio de disposición de bits de `PokemonSubstruct0`, la serialización y los checksums; establecer una política de compatibilidad/migración de partidas guardadas.
+- Implementar el nuevo campo de experiencia de 24 bits y comprobar la serialización, los checksums y la carga/guardado de una partida nueva.
 - Separar el límite de progresión del Pokémon del jugador del límite de generación de NPC y encuentros salvajes. Un cambio global de `MAX_LEVEL` puede alterar funciones que usan ese valor para generar niveles de contenido original.
 - Auditar todos los lugares donde se compara con `MAX_LEVEL` o se indexa la experiencia, especialmente el nivel 250 para evitar accesos fuera de rango al calcular el siguiente nivel.
-- Revisar los límites de nivel de movimientos aprendidos, evoluciones, caramelos raros, guardería, guardado/carga, intercambio y pantalla de resumen.
+- Revisar los límites de nivel de movimientos aprendidos, evoluciones, caramelos raros, guardería, intercambio y pantalla de resumen.
 - Confirmar que el protocolo de combate por cable/inalámbrico y las estructuras de batalla aceptan niveles 101–250. Que el campo sea `u8` no garantiza por sí solo que todos los formatos de comunicación lo sean.
 - Mantener sin cambios los niveles definidos en los datos de Pokémon salvajes y entrenadores NPC; no aplicar el nuevo límite a la generación de sus equipos.
 - La base de expansión indica que su multijugador es entre juegos construidos sobre pokeemerald-expansion y no es compatible con los juegos oficiales. Por tanto, los combates humanos previstos serán entre copias del mismo hack, salvo que se diseñe y pruebe expresamente otra compatibilidad.
@@ -50,4 +52,4 @@ Las fórmulas de niveles 1–100 deben conservarse sin cambios. Para 101–250, 
 
 ## Estado
 
-**No hay todavía una implementación ni un parche.** Esta auditoría identifica una ruta viable para empezar el desarrollo, pero la modificación del formato de experiencia y la compatibilidad de combates todavía necesitan implementación y pruebas.
+Rama de desarrollo creada: `dev/nivel-250`. La decisión sobre guardados está documentada. **Todavía no hay implementación ni parche compilado.** Esta auditoría identifica una ruta viable para empezar el desarrollo, pero el cambio de experiencia, los límites separados y los combates todavía necesitan implementación y pruebas.
