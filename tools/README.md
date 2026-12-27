@@ -41,3 +41,7 @@ Estas pruebas validan los costes constantes y que el máximo calculado cabe en 2
 - Verificar que los niveles de NPC y Pokémon salvajes permanecen idénticos a la base.
 
 No se ha ejecutado todavía este conjunto contra un árbol fuente completo, no se ha compilado una ROM y no existe parche BPS.
+
+## Validación automatizada en GitHub Actions
+
+El workflow `.github/workflows/validate-level250.yml` se ejecuta al actualizar las herramientas/pruebas de la rama `dev/nivel-250` o manualmente desde la pestaña **Actions**. Descarga la revisión PBH auditada, instala el toolchain, comprueba sintaxis y pruebas matemáticas, aplica los cambios y compila. No publica la ROM generada como artefacto.
