@@ -22,7 +22,7 @@ REPLACEMENTS = {
         ("STATIC_ASSERT(MAX_LEVEL <= 100, PokemonSubstruct0_experience_PotentiallTooSmall); // Maximum of ~2 million exp.",
          "STATIC_ASSERT(MAX_PLAYER_LEVEL <= 250, PokemonSubstruct0_experience_TooSmall); // 24-bit EXP supports the level-250 curves."),
         ("while (level <= MAX_LEVEL && gExperienceTables[gSpeciesInfo[species].growthRate][level] <= exp)",
-         "while (level <= MAX_PLAYER_LEVEL && gExperienceTables[gSpeciesInfo[species].growthRate][level] <= exp)"),
+         "while (level <= MAX_PLAYER_LEVEL && gExperienceTables[gSpeciesInfo[species].growthRate][level] <= exp)", 2),
         ("if (expPoints > gExperienceTables[gSpeciesInfo[species].growthRate][MAX_LEVEL])\n    {\n        expPoints = gExperienceTables[gSpeciesInfo[species].growthRate][MAX_LEVEL];",
          "if (expPoints > gExperienceTables[gSpeciesInfo[species].growthRate][MAX_PLAYER_LEVEL])\n    {\n        expPoints = gExperienceTables[gSpeciesInfo[species].growthRate][MAX_PLAYER_LEVEL];"),
     ],
@@ -47,20 +47,22 @@ REPLACEMENTS = {
     ],
 }
 
-def replace_once(path: Path, old: str, new: str) -> None:
+def replace_exact(path: Path, old: str, new: str, expected: int = 1) -> None:
     text = path.read_text(encoding="utf-8")
     count = text.count(old)
-    if count != 1:
-        raise SystemExit(f"{path}: se esperaba una coincidencia exacta y se encontraron {count}; no se modificó este archivo.")
-    path.write_text(text.replace(old, new, 1), encoding="utf-8")
+    if count != expected:
+        raise SystemExit(f"{path}: se esperaban {expected} coincidencias exactas y se encontraron {count}; no se modificó este archivo.")
+    path.write_text(text.replace(old, new), encoding="utf-8")
 
 def main() -> None:
     for name, edits in REPLACEMENTS.items():
         path = Path(name)
         if not path.is_file():
             raise SystemExit(f"No existe {path}; ejecuta el script desde la raíz del árbol fuente.")
-        for old, new in edits:
-            replace_once(path, old, new)
+        for edit in edits:
+            old, new = edit[:2]
+            expected = edit[2] if len(edit) == 3 else 1
+            replace_exact(path, old, new, expected)
         print(f"Actualizado: {path}")
     print("Cambios base aplicados. Aún hay que extender las tablas de EXP y compilar/probar.")
 
