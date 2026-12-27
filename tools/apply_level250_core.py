@@ -47,22 +47,29 @@ REPLACEMENTS = {
     ],
 }
 
-def replace_exact(path: Path, old: str, new: str, expected: int = 1) -> None:
-    text = path.read_text(encoding="utf-8")
-    count = text.count(old)
+def replace_exact(source: str, path: Path, old: str, new: str, expected: int = 1) -> str:
+    count = source.count(old)
     if count != expected:
-        raise SystemExit(f"{path}: se esperaban {expected} coincidencias exactas y se encontraron {count}; no se modificó este archivo.")
-    path.write_text(text.replace(old, new), encoding="utf-8")
+        raise SystemExit(f"{path}: se esperaban {expected} coincidencias exactas y se encontraron {count}; no se escribió ningún archivo.")
+    return source.replace(old, new)
+
 
 def main() -> None:
+    pending = {}
     for name, edits in REPLACEMENTS.items():
         path = Path(name)
         if not path.is_file():
             raise SystemExit(f"No existe {path}; ejecuta el script desde la raíz del árbol fuente.")
+        updated = path.read_text(encoding="utf-8")
         for edit in edits:
             old, new = edit[:2]
             expected = edit[2] if len(edit) == 3 else 1
-            replace_exact(path, old, new, expected)
+            updated = replace_exact(updated, path, old, new, expected)
+        pending[path] = updated
+
+    # Only write after every file and every expected source fragment validates.
+    for path, updated in pending.items():
+        path.write_text(updated, encoding="utf-8")
         print(f"Actualizado: {path}")
     print("Cambios base aplicados. Aún hay que extender las tablas de EXP y compilar/probar.")
 
