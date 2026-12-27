@@ -133,3 +133,16 @@ Se revisaron `include/pokemon.h`, `src/pokemon.c`, `src/trade.c`, `src/link.c` y
 - Iniciar combate link con Pokémon por encima del nivel 100 y verificar que ambas partes muestran y calculan el mismo nivel y estadísticas.
 - Comprobar explícitamente que entrenadores NPC y encuentros salvajes conservan sus niveles originales, tanto en combate normal como en link.
 
+
+
+## Sexta pasada: límites terminales de EXP y caramelos
+
+La inspección de funciones completas ha descubierto tres casos que no estaban cubiertos por la primera versión de `apply_level250_core.py`:
+
+1. `src/battle_interface.c` calculaba la experiencia del siguiente nivel con `table[level + 1]` al actualizar la caja de estado. Para nivel 250 eso consulta el índice 251. El aplicador ya contiene una rama que asigna una barra vacía/completa sin consultar el siguiente índice cuando `level == MAX_PLAYER_LEVEL`.
+2. `Task_GiveExpToMon` en `src/battle_controller_player.c` también consultaba `level + 1` para Pokémon del equipo que reciben EXP sin usar la barra. El control de `PlayerHandleExpUpdate` solo protege al Pokémon activo; no basta para un compañero o Pokémon de reserva que ya esté en nivel 250. El aplicador se ha ampliado para terminar la tarea sin añadir EXP al alcanzar el máximo.
+3. El bloque de Caramelo Raro/Caramelo EXP de `src/pokemon.c` aún usaba `MAX_LEVEL` para bloquear caramelos en 100 y para saturar la experiencia de caramelos EXP. El aplicador se ha ampliado para usar `MAX_PLAYER_LEVEL` en esas dos condiciones.
+
+El cambio del aplicador se ha registrado en el commit `c1ba9512d0a4fd0b33c01f20d5272e2bff7cfbfb`. Se revisó el fragmento añadido para confirmar que los saltos de línea se representan correctamente en las cadenas de sustitución.
+
+**Pendiente de validación ejecutable:** aunque se han comprobado visualmente los fragmentos contra la revisión upstream, aún no se ha ejecutado el script en un árbol fuente completo. La siguiente prueba debe confirmar que cada sustitución encuentra exactamente el número esperado de coincidencias y que la compilación no produce errores.
